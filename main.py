@@ -34,7 +34,9 @@ def do_append(repo_path, params):
 
 
 def do_create(repo_path, params):
-    shutil.copy(params["source"], repo_path / params["file"])
+    dest = repo_path / params["file"]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(params["source"], dest)
 
 
 def do_delete(repo_path, params):

@@ -1,6 +1,8 @@
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+import git
 import yaml
 
 
@@ -27,11 +29,12 @@ def do_replace(repo_path, params):
 def do_append(repo_path, params):
     file_path = repo_path / params["file"]
     text = file_path.read_text()
-    file_path.write_text(text + params["content"])
+    if params["content"] not in text:
+        file_path.write_text(text + params["content"])
 
 
 def do_create(repo_path, params):
-    (repo_path / params["file"]).write_text(params["content"])
+    shutil.copy(params["source"], repo_path / params["file"])
 
 
 def do_delete(repo_path, params):
@@ -51,6 +54,32 @@ def apply_step(repo_path, step):
     OPERATIONS[op](repo_path, step[op])
 
 
+def clone_repo(url, work_dir):
+    dest = work_dir / Path(url).stem
+    if dest.exists():
+        return git.Repo(dest)
+    return git.Repo.clone_from(url, dest)
+
+
+def review_repo(repo):
+    """Show the staged diff and ask what to do. Returns 'push', 'skip' or 'abort'."""
+    repo.git.add("-A")  # stage everything, so new (untracked) files appear in the diff too
+    diff = repo.git.diff("--cached")
+    if not diff:
+        print("no changes")
+        return "skip"
+    print(diff)
+    while True:
+        choice = input("[p]ush / [s]kip / [a]bort? ").strip().lower()
+        if choice in ("p", "push"):
+            return "push"
+        if choice in ("s", "skip"):
+            return "skip"
+        if choice in ("a", "abort"):
+            return "abort"
+        print("please type p, s or a")
+
+
 def main():
     config = load_config("repo.yml")
 
@@ -68,13 +97,35 @@ def main():
         op = next(iter(step))
         print(f"    {number}. {op} -> {step[op]['file']}")
 
-    # --- temporary v0.2 test: run the steps on a dummy folder ---
-    test_dir = Path("/tmp/step-test")
-    test_dir.mkdir(exist_ok=True)
-    (test_dir / "LICENSE").write_text("Copyright (c) 2025\n")
-    for step in config.steps:
-        apply_step(test_dir, step)
-    print("After steps:", (test_dir / "LICENSE").read_text())
+    # --- v0.4: clone, apply steps, review diff per repo ---
+    work_dir = Path(config.work_dir)
+    work_dir.mkdir(exist_ok=True)
+
+    results = {"push": [], "skip": [], "failed": []}
+
+    for url in config.repos:
+        try:
+            repo = clone_repo(url, work_dir)
+            repo_path = Path(repo.working_dir)
+
+            for step in config.steps:
+                apply_step(repo_path, step)
+
+            print(f"\n=== {repo_path.name} ===")
+            decision = review_repo(repo)
+            if decision == "abort":
+                print("aborted by user")
+                break
+            results[decision].append(repo_path.name)
+            if decision == "push":
+                pass  # v0.5: create branch + commit + push here
+        except Exception as e:
+            print(f"{url}: FAILED ({e})")
+            results["failed"].append(url)
+
+    print("\nSummary:")
+    for key, names in results.items():
+        print(f"  {key}: {len(names)} {names}")
 
 
 if __name__ == "__main__":

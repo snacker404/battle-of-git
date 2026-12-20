@@ -14,6 +14,6 @@ steps:
       content: "All rights reserved.\n"
   - create:
       file: NOTICE
-      content: "Made by the bot\n"
+      source: samples/NOTICE
   - delete:
       file: NOTICE

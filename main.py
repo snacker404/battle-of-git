@@ -82,6 +82,12 @@ def review_repo(repo):
         print("please type p, s or a")
 
 
+def push_repo(repo, branch, commit_message):
+    repo.git.checkout("-b", branch)   # create + switch to the new branch
+    repo.index.commit(commit_message)  # everything is already staged by review_repo
+    repo.git.push("origin", branch)
+
+
 def main():
     config = load_config("repo.yml")
 
@@ -120,7 +126,8 @@ def main():
                 break
             results[decision].append(repo_path.name)
             if decision == "push":
-                pass  # v0.5: create branch + commit + push here
+                push_repo(repo, config.branch, config.commit_message)
+                print(f"pushed {config.branch} -> origin")
         except Exception as e:
             print(f"{url}: FAILED ({e})")
             results["failed"].append(url)

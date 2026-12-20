@@ -1,0 +1,19 @@
+branch: chore/update-license
+commit_message: "chore: update license year to 2026"
+work_dir: ./work
+repos:
+  - /tmp/git-remotes/repo-a.git
+  - /tmp/git-remotes/repo-b.git
+steps:
+  - replace:
+      file: LICENSE
+      old: "2025"
+      new: "2026"
+  - append:
+      file: LICENSE
+      content: "All rights reserved.\n"
+  - create:
+      file: NOTICE
+      content: "Made by the bot\n"
+  - delete:
+      file: NOTICE
